@@ -74,8 +74,11 @@
 
   function explicitDirection(row) {
     const nodes = [row, row.parentElement, row.querySelector('[data-id^="true_"], [data-id^="false_"]')].filter(Boolean);
-    if (nodes.some(node => node.matches('.message-out, [data-id^="true_"], [data-message-direction="outgoing"]'))) return 'outgoing';
-    if (nodes.some(node => node.matches('.message-in, [data-id^="false_"], [data-message-direction="incoming"]'))) return 'incoming';
+    const bubble = row.querySelector(selector('msg-container'));
+    if (nodes.some(node => node.matches('.message-out, [data-id^="true_"], [data-message-direction="outgoing"]')) ||
+        bubble?.querySelector(':scope > ' + selector('tail-out'))) return 'outgoing';
+    if (nodes.some(node => node.matches('.message-in, [data-id^="false_"], [data-message-direction="incoming"]')) ||
+        bubble?.querySelector(':scope > ' + selector('tail-in'))) return 'incoming';
     return 'unknown';
   }
 
@@ -185,18 +188,23 @@
     return documents.map(node => {
       const row = node.closest('[role="row"]') ?? node.parentElement;
       const title = node.getAttribute('title') ?? '';
+      const details = node.querySelector(selector('document-thumb-details'));
       const name = text(node.querySelector(selector('document-thumb-filename'))) ||
         /^(?:Download|Open|Save)\s+["“](.+)["”]$/i.exec(title)?.[1] ||
-        text(node.querySelector(selector('document-thumb-details'))?.firstElementChild) || title;
+        text(details?.querySelector('span[dir="auto"]')) ||
+        text(details?.firstElementChild) || title;
       const dayText = [...row.querySelectorAll('span')]
         .filter(span => !span.childElementCount && !node.contains(span))
         .map(text).reverse().find(label => formattedDay(label));
       const date = formattedDay(dayText);
       const author = row.querySelector(selector('author'));
-      const sender = text(author) || /^sent by\s+(.+)$/i.exec(author?.getAttribute('aria-label') ?? '')?.[1];
+      const bubble = row.querySelector(selector('msg-container'));
+      const attribution = bubble?.querySelector(':scope > div > span[aria-label$=":"]');
+      const authorName = text(author) || /^sent by\s+(.+)$/i.exec(author?.getAttribute('aria-label') ?? '')?.[1];
+      const sender = authorName || senderLabel(attribution?.getAttribute('aria-label')).replace(/:$/, '') || undefined;
       const marker = explicitDirection(row);
-      const namedDirection = senderDirection(sender);
-      const direction = marker === 'outgoing' || namedDirection === 'outgoing' ? 'outgoing' :
+      const namedDirection = senderDirection(authorName);
+      const direction = marker === 'outgoing' || senderDirection(sender) === 'outgoing' ? 'outgoing' :
         marker === 'incoming' || namedDirection === 'incoming' ? 'incoming' : 'unknown';
       const size = /\b[\d,.]+\s*(?:KB|MB|GB|kB|bytes)\b/.exec(text(node))?.[0];
       const key = JSON.stringify([date, name, sender || '', size || '']);

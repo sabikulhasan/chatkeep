@@ -4,7 +4,7 @@ Archive incoming photos, videos and documents from one or more WhatsApp Web chat
 
 ## Install
 
-[Download ChatKeep and the illustrated setup guide](https://github.com/sabikulhasan/chatkeep/releases/latest). The release also includes a short demo showing the archive workflow and the offline gallery.
+[Download the latest ChatKeep extension](https://github.com/sabikulhasan/chatkeep/releases/latest). The [illustrated setup guide and demo](https://github.com/sabikulhasan/chatkeep/releases/tag/v0.3.1) show the archive workflow and offline gallery.
 
 1. Extract the ZIP. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select **ChatKeep**, the extracted folder that contains `manifest.json`. In a source checkout, select the `extension` folder.
