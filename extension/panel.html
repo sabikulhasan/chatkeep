@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChatKeep for WhatsApp</title>
+  <link rel="icon" href="icons/icon-32.png" type="image/png">
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <img class="mark" src="icons/icon-128.png" width="58" height="58" alt="">
+      <div>
+        <h1>ChatKeep for WhatsApp</h1>
+        <p id="chat" class="chat">Connecting to WhatsApp Web…</p>
+      </div>
+    </header>
+    <section class="settings chat-picker" aria-labelledby="chat-title">
+      <div class="chat-picker-header">
+        <h2 id="chat-title">Chats</h2>
+        <button type="button" id="refresh-chats">Refresh chats</button>
+      </div>
+      <label for="chat-search">Find a chat</label>
+      <input id="chat-search" type="search" autocomplete="off" placeholder="Search by chat name">
+      <p id="chat-count" class="help" role="status">Loading chats…</p>
+      <ul id="chat-list" class="items" aria-label="Select chats to archive"></ul>
+    </section>
+    <div class="layout">
+      <section class="settings" aria-labelledby="range-title">
+        <h2 id="range-title">Date range</h2>
+        <form id="scan-form" aria-labelledby="range-title">
+          <div class="dates">
+            <div><label for="start">Start date</label><input id="start" name="start" type="date" required></div>
+            <div><label for="end">End date</label><input id="end" name="end" type="date" required></div>
+          </div>
+          <p class="help">Date sent in WhatsApp · <span id="date-zone">local time</span> · both days included</p>
+          <button class="primary" id="scan" disabled>Scan selected chats</button>
+          <button type="button" id="cancel-scan" hidden>Pause scan</button>
+        </form>
+      </section>
+      <section class="settings" aria-labelledby="folder-title">
+        <h2 id="folder-title">Local archive</h2>
+        <p id="folder" class="folder">Choose or create the ChatKeep Archive folder inside Chrome’s Downloads folder.</p>
+        <div class="actions">
+          <button id="pick" type="button">Choose archive folder</button>
+          <button type="button" id="open-gallery" hidden>Open gallery</button>
+        </div>
+        <p class="help">Files save inside <strong>ChatKeep Archive</strong>. Double-click <strong>index.html</strong> to browse offline.</p>
+      </section>
+    </div>
+    <div class="feedback">
+      <p id="status" role="status" aria-live="polite">Choose the WhatsApp Web chats you want to archive.</p>
+      <progress id="progress" aria-label="Archive progress" hidden></progress>
+      <ul id="issues" hidden></ul>
+    </div>
+    <section id="results" hidden aria-labelledby="results-title">
+      <div class="results-header">
+        <div>
+          <h2 id="results-title">Incoming attachments</h2>
+          <p id="summary" class="help"></p>
+        </div>
+        <div class="actions">
+          <button id="stop" type="button" hidden>Pause</button>
+          <button id="download" type="button" class="primary" disabled>Download selected</button>
+        </div>
+      </div>
+      <div class="filter-row" id="filters">
+        <label><input type="checkbox" id="select-all" checked> All</label>
+        <label><input type="checkbox" data-category="media" checked> Sent as media</label>
+        <label><input type="checkbox" data-category="file" checked> Media sent as file</label>
+        <label><input type="checkbox" data-category="document" checked> Other documents</label>
+      </div>
+      <ul id="items" class="items"></ul>
+    </section>
+  </main>
+</body>
+</html>
