@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatKeep for WhatsApp",
   "description": "Select WhatsApp Web chats and archive incoming photos, videos and files to a private offline gallery.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "minimum_chrome_version": "120",
   "permissions": [
     "downloads",

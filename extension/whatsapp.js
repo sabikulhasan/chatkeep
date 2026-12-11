@@ -131,15 +131,21 @@
     return null;
   }
 
+  function clockTime(value) {
+    const match = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?M\.?)?$/i.exec(value);
+    if (!match) return null;
+    let hours = Number(match[1]);
+    if (Number(match[2]) > 59 || (match[3] ? hours < 1 || hours > 12 : hours > 23)) return null;
+    if (match[3]) hours = hours % 12 + (/^P$/i.test(match[3]) ? 12 : 0);
+    return [String(hours).padStart(2, '0'), match[2]].join(':');
+  }
+
   function timestamp(value) {
-    const match = /^(.+?)\s+(?:at\s+)?(\d{1,2}):(\d{2})(?:\s*([AP])\.?M\.?)?$/i.exec(value);
+    const match = /^(.+?)\s+(?:at\s+)?(\d{1,2}:\d{2}(?:\s*[AP]\.?M\.?)?)$/i.exec(value);
     if (!match) return null;
     const date = formattedDay(match[1].replace(/,$/, ''));
-    if (!date) return null;
-    let hours = Number(match[2]);
-    if (match[4]) hours = hours % 12 + (/^P$/i.test(match[4]) ? 12 : 0);
-    if (hours > 23 || Number(match[3]) > 59) return null;
-    return { date, time: [String(hours).padStart(2, '0'), match[3]].join(':') };
+    const time = clockTime(match[2]);
+    return date && time ? { date, time } : null;
   }
 
   async function closeViewer() {
@@ -196,7 +202,9 @@
       const dayText = [...row.querySelectorAll('span')]
         .filter(span => !span.childElementCount && !node.contains(span))
         .map(text).reverse().find(label => formattedDay(label));
-      const date = formattedDay(dayText);
+      const metadata = text(row.querySelector(selector('msg-meta')));
+      // In the Docs drawer, WhatsApp shows a clock time in place of today's date.
+      const date = formattedDay(dayText) ?? (clockTime(metadata) ? today() : null);
       const author = row.querySelector(selector('author'));
       const bubble = row.querySelector(selector('msg-container'));
       const attribution = bubble?.querySelector(':scope > div > span[aria-label$=":"]');
