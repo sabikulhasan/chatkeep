@@ -324,17 +324,37 @@
     return url.startsWith('url(') ? url : '';
   }
 
+  function unavailableNotice() {
+    for (const dialog of document.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+      const message = text(dialog);
+      if (!/^(Photo|Video) unavailable\s/i.test(message)) continue;
+      const ok = [...dialog.querySelectorAll('button, [role="button"]')]
+        .find(node => text(node) === 'OK' && node.getClientRects().length);
+      if (ok) return { ok, reason: message.replace(/\s+OK$/, '').replace(/unavailable\s+/i, 'unavailable. ').replace(/\s+/g, ' ') };
+    }
+    return null;
+  }
+
   async function openTile(index) {
     await closeViewer();
     const tile = mediaTiles()[index];
     if (!tile) throw new Error('A media tile is no longer listed. Scan the chat again.');
     tile.scrollIntoView({ block: 'center' });
-    const open = await waitFor(() => tileButton(tile), 'WhatsApp did not load this media tile.', 950);
+    // An unavailable photo has a visible placeholder over a hidden thumbnail.
+    const placeholder = tile.querySelector(':scope > button:has(svg title)');
+    const open = await waitFor(() => placeholder?.querySelector('svg title')?.textContent === 'ic-image'
+      ? placeholder : tileButton(tile), 'WhatsApp did not load this media tile.', 950);
     const token = thumbnailToken(tile);
     const tileKind = /^\s*video\b/i.test(tile.getAttribute('aria-label') ?? '') ? 'video' : 'photo';
     open.click();
-    const frame = await waitFor(() => mediaFrame()?.raw && mediaFrame(),
-      'WhatsApp did not open this media tile.', 1350);
+    const frame = await waitFor(() => (mediaFrame()?.raw && mediaFrame()) || unavailableNotice(),
+      'WhatsApp did not open this media tile.', 3000);
+    if (frame.ok) {
+      frame.ok.click();
+      await waitFor(() => !frame.ok.isConnected || !frame.ok.getClientRects().length,
+        'Close the WhatsApp availability notice and scan again.');
+      return { unavailable: frame.reason };
+    }
     return { ...frame, tile, token, tileKind };
   }
 
@@ -368,6 +388,10 @@
         await closeViewer().catch(() => {});
         continue;
       }
+      if (frame.unavailable) {
+        issues.add('Media item ' + (index + 1) + ' · WhatsApp says “' + frame.unavailable + '”');
+        continue;
+      }
       const { sent, sender } = frame;
       if (sent && sent.date < range.start) {
         boundary = true;
@@ -392,7 +416,7 @@
           id: key + ':' + ordinal, index, tileCount, token: frame.token, unresolvedKind: !frame.kind });
       }
     }
-    if (failures) issues.add(failures + ' media tiles would not open. Their dates could not be verified.');
+    if (failures) issues.add(failures === 1 ? 'One media item did not open. Its date could not be verified.' : failures + ' media items did not open. Their dates could not be verified.');
     if (unreadable) issues.add(unreadable + ' Media viewer dates could not be read.');
     if (!boundary && tileCount > maxMedia) issues.add('The scan reached its media limit before confirming the date boundary.');
     if (unknown) issues.add('Skipped ' + unknown + ' media item(s) because WhatsApp did not identify the sender.');
@@ -501,6 +525,7 @@
     }
     if (mediaTiles().length !== item.tileCount) throw new Error('The Media list changed since scanning. Scan again.');
     const opened = await openTile(item.index);
+    if (opened.unavailable) throw new Error(opened.unavailable);
     if (item.token && opened.token && item.token !== opened.token) {
       throw new Error('The title card changed since scanning. Scan again before saving this attachment.');
     }

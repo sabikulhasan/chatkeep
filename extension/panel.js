@@ -18,7 +18,6 @@ let handleDb;
 let panelTab;
 let chats = [];
 let chosenChats = new Set();
-let listIssues = [];
 let loadingChats = false;
 let cancelScan = false;
 
@@ -214,11 +213,10 @@ async function loadChats() {
     if (Number.isInteger(tabId)) await chrome.tabs.update(tabId, { active: true });
     const list = await send('list-chats');
     chats = list.chats ?? [];
-    listIssues = list.issues ?? [];
     chosenChats = new Set(chats.filter(chat => chosenChats.has(chat.key)).map(chat => chat.key));
     dom('chat').textContent = 'Archive incoming files from WhatsApp Web';
     setStatus(chats.length ? 'Choose chats, a date range, and an archive folder.' : 'No chats are available to select. Check that WhatsApp Web is signed in, then refresh.');
-    showIssues(listIssues);
+    showIssues(list.issues ?? []);
   } catch (error) {
     chats = [];
     chosenChats.clear();
@@ -254,7 +252,7 @@ async function scanChat(event) {
     await chrome.tabs.update(tabId, { active: true });
     const items = [];
     let checkedChats = 0;
-    const issues = [...listIssues];
+    const issues = [];
     for (const [index, chat] of requested.entries()) {
       if (cancelScan) break;
       setStatus('Scanning ' + chat.name + ' · ' + (index + 1) + ' of ' + requested.length);
@@ -470,6 +468,8 @@ async function downloadSelected() {
     total.existing + ' already archived · ' + total.failed + ' failed';
   if (generationError) {
     setStatus(counts + '. Gallery update failed. ' + generationError.message, true);
+  } else if (chosen.length && total.existing === chosen.length) {
+    setStatus('All ' + total.existing + ' selected attachments are already archived. No new downloads needed.');
   } else {
     setStatus((pauseRequested ? 'Paused. ' : 'Archive updated. ') + counts + '. Open index.html in the archive folder.',
       total.failed > 0);
