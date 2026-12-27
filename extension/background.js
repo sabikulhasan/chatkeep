@@ -1,5 +1,5 @@
 const WEB_ORIGIN = 'https://web.whatsapp.com';
-import { archiveFolder, isArchiveFolder } from './locations.js';
+import { archivePath } from './locations.js';
 const CAPTURE_KEY = 'whatsappTourActiveCapture';
 const START_TIMEOUT = 90_000;
 const TRANSFER_TIMEOUT = 30 * 60_000;
@@ -161,7 +161,7 @@ async function arm(message, sender) {
     tabId: tab.id,
     ownerTabId: sender.tab.id,
     ownerDocumentId: sender.documentId,
-    folderName: isArchiveFolder(message.folderName) ? message.folderName : archiveFolder,
+    folderName: archivePath(message.folderName),
     expectedName: normalizeName(message.expectedName),
     armedAt,
     startDeadline: armedAt + START_TIMEOUT,

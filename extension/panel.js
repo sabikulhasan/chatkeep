@@ -1,7 +1,7 @@
 import { Archive, openPath, openZip } from './archive.js';
 import { renderGallery } from './gallery.js';
 
-import { archiveFolder, isArchiveFolder } from './locations.js';
+import { archiveFolder, archivePath, isArchiveFolder } from './locations.js';
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const dom = id => document.getElementById(id);
@@ -78,10 +78,13 @@ async function getHandle() {
 }
 
 async function setArchive(handle) {
-  const next = new Archive(handle);
+  const path = archivePath(handle.name);
+  const root = isArchiveFolder(handle.name) ? handle : await handle.getDirectoryHandle(archiveFolder, { create: true });
+  const next = new Archive(root);
   await next.init();
   archive = next;
-  dom('folder').textContent = 'Ready · ' + handle.name;
+  savedHandle = handle;
+  dom('folder').textContent = 'Ready · ' + path;
   dom('pick').textContent = 'Change archive folder';
   refresh();
 }
@@ -95,10 +98,8 @@ async function chooseFolder() {
       if (granted === 'granted') picked = savedHandle;
     }
     picked ??= await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads', id: 'tour-archive' });
-    const root = isArchiveFolder(picked.name) ? picked : await picked.getDirectoryHandle(archiveFolder, { create: true });
-    await setArchive(root);
-    savedHandle = root;
-    await storeHandle(root);
+    await setArchive(picked);
+    await storeHandle(picked);
     setStatus('Local archive folder connected.');
   } catch (error) {
     if (error.name !== 'AbortError') setStatus('Could not connect the archive folder. ' + error.message, true);
@@ -356,7 +357,7 @@ async function capture(items) {
   const sourceItems = items.length === 1 && items[0].source === 'media' ? [
     { ...items[0], kind: prepared.kind ?? items[0].kind, hd: prepared.hd || items[0].hd },
   ] : items;
-  const { token } = await worker('capture:arm', { tabId, folderName: archive.root.name });
+  const { token } = await worker('capture:arm', { tabId, folderName: savedHandle.name });
   let finished = false;
   try {
     await send('download', { ids, chatKey });
@@ -371,7 +372,7 @@ async function capture(items) {
           file = await openPath(archive.root, path);
         } catch (error) {
           if (error.name !== 'NotFoundError') throw error;
-          throw new Error('Chrome saved the file to a different folder. Choose the current archive folder inside Chrome’s configured Downloads folder.');
+          throw new Error('Chrome saved the file to a different folder. Choose a folder directly inside Chrome’s Downloads folder. For nested archives, select the parent that contains ChatKeep Archive.');
         }
         try {
           const count = await putFile(sourceItems, file, status.file.originalName);
