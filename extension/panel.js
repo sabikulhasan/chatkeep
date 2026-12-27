@@ -56,7 +56,9 @@ function dateDefaults() {
 function storeHandle(handle) {
   return new Promise((resolve, reject) => {
     const transaction = handleDb.transaction('settings', 'readwrite');
-    transaction.objectStore('settings').put(handle, 'folder');
+    const settings = transaction.objectStore('settings');
+    settings.put(handle, 'folder');
+    if (!isArchiveFolder(handle.name)) settings.put(handle, 'parent:' + handle.name);
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
@@ -76,12 +78,32 @@ async function getHandle() {
   });
 }
 
+// The picker returns only the leaf name. Recover the parent by directory
+// identity, since unrelated archives can all be named "ChatKeep Archive".
+async function selectedFolder(handle) {
+  if (handle.name !== archiveFolder) return handle;
+  const parents = await new Promise((resolve, reject) => {
+    const settings = handleDb.transaction('settings').objectStore('settings');
+    const request = settings.getAll(IDBKeyRange.bound('parent:', 'parent;'));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  if (savedHandle && !isArchiveFolder(savedHandle.name)) parents.unshift(savedHandle);
+  for (const parent of parents) {
+    const parts = await parent.resolve(handle).catch(() => null);
+    if (parts?.length === 1 && parts[0] === archiveFolder) return parent;
+  }
+  return handle;
+}
+
 async function setArchive(handle) {
   const path = archivePath(handle.name);
   const root = isArchiveFolder(handle.name) ? handle : await handle.getDirectoryHandle(archiveFolder, { create: true });
   const next = new Archive(root);
   await next.init();
   archive = next;
+  lastGalleryPath = false;
+  dom('open-gallery').hidden = true;
   savedHandle = handle;
   dom('folder').textContent = 'Ready · ' + path;
   dom('pick').textContent = 'Change archive folder';
@@ -97,8 +119,9 @@ async function chooseFolder() {
       if (granted === 'granted') picked = savedHandle;
     }
     picked ??= await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads', id: 'tour-archive' });
-    await setArchive(picked);
-    await storeHandle(picked);
+    const folder = await selectedFolder(picked);
+    await setArchive(folder);
+    await storeHandle(folder);
     setStatus('Local archive folder connected.');
   } catch (error) {
     if (error.name !== 'AbortError') setStatus('Could not connect the archive folder. ' + error.message, true);
@@ -484,7 +507,8 @@ async function showGallery(event) {
     filenameRegex: '(?:ChatKeep Archive|WhatsApp Tour Archive)[/\\\\]_incoming[/\\\\]',
     orderBy: ['-startTime'],
   });
-  const staged = items.find(item => item.filename.replaceAll('\\', '/').includes('/' + archive.root.name + '/_incoming/'));
+  const directory = '/' + archivePath(savedHandle.name) + '/_incoming/';
+  const staged = items.find(item => item.filename.replaceAll('\\', '/').includes(directory));
   if (staged) {
     try {
       const path = staged.filename.replaceAll('\\', '/').replace(/\/_incoming\/[^/]+$/, '/index.html');
@@ -556,7 +580,7 @@ async function init() {
   try {
     savedHandle = await getHandle();
     if (savedHandle && await savedHandle.queryPermission({ mode: 'readwrite' }) === 'granted') {
-      await setArchive(savedHandle);
+      await setArchive(await selectedFolder(savedHandle));
     } else if (savedHandle) {
       dom('folder').textContent = 'Reconnect ' + savedHandle.name + ' to resume.';
       dom('pick').textContent = 'Reconnect archive folder';
